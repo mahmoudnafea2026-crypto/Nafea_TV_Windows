@@ -17,14 +17,28 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Locate project and Build Windows EXE
+      - name: Organize files and Build Windows EXE
         shell: pwsh
         run: |
           $pkg = Get-ChildItem -Recurse -Filter "package.json" | Select-Object -First 1
           if (-not $pkg) { throw "package.json not found!" }
           $projDir = $pkg.DirectoryName
-          Write-Host "Building in: $projDir"
           Set-Location $projDir
+
+          # Ensure css, js, and assets folders exist and contain their files
+          New-Item -ItemType Directory -Force -Path "css","js","assets" | Out-Null
+          if ((Test-Path "styles.css") -and -not (Test-Path "css/styles.css")) { Copy-Item "styles.css" "css/" }
+          if ((Test-Path "app.js") -and -not (Test-Path "js/app.js")) { Copy-Item "app.js" "js/" }
+          if ((Test-Path "api.js") -and -not (Test-Path "js/api.js")) { Copy-Item "api.js" "js/" }
+          if ((Test-Path "i18n.js") -and -not (Test-Path "js/i18n.js")) { Copy-Item "i18n.js" "js/" }
+          if ((Test-Path "icon.png") -and -not (Test-Path "assets/icon.png")) { Copy-Item "icon.png" "assets/" }
+          if ((Test-Path "icon.ico") -and -not (Test-Path "assets/icon.ico")) { Copy-Item "icon.ico" "assets/" }
+
+          # Disable asar so Windows loads CSS/JS/assets directly without path issues
+          $json = Get-Content "package.json" -Raw | ConvertFrom-Json
+          $json.build | Add-Member -NotePropertyName "asar" -NotePropertyValue $false -Force
+          $json | ConvertTo-Json -Depth 10 | Set-Content "package.json" -Encoding UTF8
+
           npm install
           npm run build
           $exe = Get-ChildItem -Path "dist" -Filter "*.exe" | Select-Object -First 1
