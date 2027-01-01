@@ -1,0 +1,37 @@
+name: Build Nafea TV Windows EXE
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main", "master" ]
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Locate project and Build Windows EXE
+        shell: pwsh
+        run: |
+          $pkg = Get-ChildItem -Recurse -Filter "package.json" | Select-Object -First 1
+          if (-not $pkg) { throw "package.json not found!" }
+          $projDir = $pkg.DirectoryName
+          Write-Host "Building in: $projDir"
+          Set-Location $projDir
+          npm install
+          npm run build
+          $exe = Get-ChildItem -Path "dist" -Filter "*.exe" | Select-Object -First 1
+          Copy-Item $exe.FullName "$env:GITHUB_WORKSPACE\Nafea-TV-Windows.exe"
+
+      - name: Upload Windows EXE Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nafea-TV-Windows-EXE
+          path: Nafea-TV-Windows.exe
