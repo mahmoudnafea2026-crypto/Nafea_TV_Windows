@@ -5,15 +5,24 @@ window.NafeaAPI = (() => {
     if (!/^https?:\/\//i.test(u)) u = 'http://' + u;
     return u.replace(/\/+$/, '');
   }
+
+  function req(url) {
+    if (window.location.hostname === '127.0.0.1') {
+      return fetch(`/proxy?url=${encodeURIComponent(url)}`);
+    }
+    return fetch(url);
+  }
+
   async function loadXtream(pl) {
     const base = cleanBase(pl.host);
     const u = encodeURIComponent(pl.username);
     const p = encodeURIComponent(pl.password);
     const api = `${base}/player_api.php?username=${u}&password=${p}`;
-    const authRes = await fetch(api);
+    const authRes = await req(api);
+    if (!authRes.ok) throw new Error(`Server error (${authRes.status})`);
     const auth = await authRes.json();
     if (!auth || !auth.user_info || auth.user_info.auth === 0) throw new Error('Invalid Xtream credentials');
-    const getJson = (action) => fetch(`${api}&action=${action}`).then(r => r.json()).catch(() => []);
+    const getJson = (action) => req(`${api}&action=${action}`).then(r => r.json()).catch(() => []);
     const [liveCats, liveList, vodCats, vodList, serCats, serList] = await Promise.all([
       getJson('get_live_categories'), getJson('get_live_streams'),
       getJson('get_vod_categories'), getJson('get_vod_streams'),
@@ -48,15 +57,18 @@ window.NafeaAPI = (() => {
       }
     };
   }
+
   async function getSeriesInfo(pl, seriesId) {
     const base = cleanBase(pl.host);
     const u = encodeURIComponent(pl.username);
     const p = encodeURIComponent(pl.password);
-    const res = await fetch(`${base}/player_api.php?username=${u}&password=${p}&action=get_series_info&series_id=${seriesId}`);
+    const res = await req(`${base}/player_api.php?username=${u}&password=${p}&action=get_series_info&series_id=${seriesId}`);
     return await res.json();
   }
+
   async function loadM3U(pl) {
-    const res = await fetch(pl.url);
+    const res = await req(pl.url);
+    if (!res.ok) throw new Error(`Server error (${res.status})`);
     const text = await res.text();
     const lines = text.replace(/\r\n/g, '\n').split('\n');
     const live = [], movies = [], series = [];
@@ -92,6 +104,7 @@ window.NafeaAPI = (() => {
     const toCats = (s) => Array.from(s).map(n => ({ category_id: n, category_name: n }));
     return { live, movies, series, categories: { live: toCats(sets.live), movies: toCats(sets.movies), series: toCats(sets.series) } };
   }
+
   function buildUrl(item, pl, settings) {
     if (item.directUrl) return item.directUrl;
     const base = cleanBase(pl.host);
@@ -111,5 +124,6 @@ window.NafeaAPI = (() => {
     }
     return '';
   }
+
   return { loadXtream, getSeriesInfo, loadM3U, buildUrl };
 })();
