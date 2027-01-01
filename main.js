@@ -47,6 +47,12 @@ function proxyRequest(targetUrl, res, redirects = 0) {
     });
     upRes.pipe(res);
   });
+
+  // Immediately close upstream socket when channel changes
+  res.on('close', () => {
+    req.destroy();
+  });
+
   req.on('error', (err) => {
     if (!res.headersSent) res.writeHead(502);
     res.end(err.message);
@@ -109,6 +115,17 @@ async function createWindow() {
       details.requestHeaders['User-Agent'] = 'VLC/3.0.20 LibVLC/3.0.20';
     }
     callback({ cancel: false, requestHeaders: details.requestHeaders });
+  });
+
+  // Allow CORS on all redirected stream & CDN servers
+  session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+    const headers = { ...details.responseHeaders };
+    delete headers['access-control-allow-origin'];
+    delete headers['Access-Control-Allow-Origin'];
+    headers['Access-Control-Allow-Origin'] = ['*'];
+    headers['Access-Control-Allow-Headers'] = ['*'];
+    headers['Access-Control-Allow-Methods'] = ['GET, POST, OPTIONS'];
+    callback({ responseHeaders: headers });
   });
 
   win.setMenuBarVisibility(false);
